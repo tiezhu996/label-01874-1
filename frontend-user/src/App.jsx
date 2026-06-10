@@ -46,7 +46,7 @@ export default function App() {
     winners, currentPrize, isDrawing, isRolling, countdown,
     latestWinners, rollingNames, availableNames,
     startDraw, resetDraw, resetPrizeWinners, clearWinners, setCurrentPrize,
-    getRemainingQuota,
+    getRemainingQuota, markWinnerPresent, abandonWinner,
   } = useLottery(names)
 
   const handleGesture = useCallback((gesture, handData) => {
@@ -291,6 +291,14 @@ export default function App() {
           winners={winners}
           availableCount={availableNames.length}
           totalCount={names.length}
+          onPresent={(name, time) => {
+            markWinnerPresent(name, time)
+            showToast(`${name} 已确认到场`, 'success')
+          }}
+          onAbandon={(name, time) => {
+            abandonWinner(name, time)
+            showToast(`${name} 已弃奖，将放回奖池`, 'info')
+          }}
         />
       </div>
 
@@ -312,6 +320,14 @@ export default function App() {
           winners={latestWinners}
           prize={currentPrize}
           onClose={() => setShowModal(false)}
+          onPresent={(name, time) => {
+            markWinnerPresent(name, time)
+            showToast(`${name} 已确认到场`, 'success')
+          }}
+          onAbandon={(name, time) => {
+            abandonWinner(name, time)
+            showToast(`${name} 已弃奖，将放回奖池`, 'info')
+          }}
         />
       )}
 

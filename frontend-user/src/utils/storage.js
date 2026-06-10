@@ -54,13 +54,21 @@ export function loadWinners() {
   } catch { return [] }
 }
 
+const STATUS_MAP = {
+  pending: '待确认',
+  present: '已到场',
+  abandoned: '已弃奖',
+}
+
 export function exportWinnersCSV(winners) {
-  const header = '奖项,姓名,中奖时间\n'
+  const header = '奖项,姓名,中奖时间,状态,弃奖时间\n'
   const rows = winners.map(w => {
     const safePrize = escapeCSV(w.prize || '')
     const safeName = escapeCSV(w.name || '')
     const safeTime = escapeCSV(toExcelText(w.time || ''))
-    return `${safePrize},${safeName},${safeTime}`
+    const safeStatus = escapeCSV(STATUS_MAP[w.status] || STATUS_MAP.pending)
+    const safeAbandonTime = escapeCSV(toExcelText(w.abandonTime || ''))
+    return `${safePrize},${safeName},${safeTime},${safeStatus},${safeAbandonTime}`
   }).join('\n')
   const csv = '\uFEFF' + header + rows
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
