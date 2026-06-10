@@ -43,10 +43,11 @@ export default function App() {
   const showToast = useToast()
 
   const {
-    winners, currentPrize, isDrawing, isRolling, countdown,
+    winners, forfeitRecords, currentPrize, isDrawing, isRolling, countdown,
     latestWinners, rollingNames, availableNames,
     startDraw, resetDraw, resetPrizeWinners, clearWinners, setCurrentPrize,
-    getRemainingQuota,
+    getRemainingQuota, getPendingCount,
+    confirmAttended, confirmForfeited,
   } = useLottery(names)
 
   const handleGesture = useCallback((gesture, handData) => {
@@ -105,7 +106,7 @@ export default function App() {
   }, [isDrawing, currentPrize, names, prizes, startDraw, resetDraw, audio, showToast, getRemainingQuota, setCurrentPrize])
 
   const { videoRef, isActive: cameraActive, gesture, loading: cameraLoading,
-          error: cameraError, start: startCamera, stop: stopCamera } = useHandGesture(handleGesture)
+    error: cameraError, start: startCamera, stop: stopCamera } = useHandGesture(handleGesture)
 
   // 手势离开 open_palm 时恢复旋转
   const prevGestureRef = useRef(null)
@@ -131,6 +132,13 @@ export default function App() {
       audio.playWin()
     }
   }, [latestWinners, isDrawing])
+
+  // 所有中奖者都确认后关闭弹窗
+  useEffect(() => {
+    if (latestWinners.length === 0 && showModal) {
+      setShowModal(false)
+    }
+  }, [latestWinners, showModal])
 
   // 监听全屏状态变化
   useEffect(() => {
@@ -188,7 +196,7 @@ export default function App() {
     <div className="flex h-screen w-screen overflow-hidden" style={{ background: theme.bg }}>
       {/* 左侧控制面板 — 全屏时隐藏但不卸载 */}
       <div className={`flex-shrink-0 ${isFullscreen ? 'w-0 overflow-hidden' : ''}`}
-           style={{ transition: 'width 0.3s ease' }}>
+        style={{ transition: 'width 0.3s ease' }}>
         <ControlPanel
           names={names}
           setNames={setNames}
@@ -227,7 +235,7 @@ export default function App() {
         {countdown !== null && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30">
             <div className="text-9xl font-bold text-yellow-400 winner-entrance"
-                 style={{ textShadow: '0 0 60px rgba(255,215,0,0.5)' }}>
+              style={{ textShadow: '0 0 60px rgba(255,215,0,0.5)' }}>
               {countdown > 0 ? countdown : '🎉'}
             </div>
           </div>
@@ -236,7 +244,7 @@ export default function App() {
         {isRolling && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30">
             <div className="text-4xl font-bold text-yellow-400 animate-pulse"
-                 style={{ textShadow: '0 0 30px rgba(255,215,0,0.6)' }}>
+              style={{ textShadow: '0 0 30px rgba(255,215,0,0.6)' }}>
               🎰 抽取中...
             </div>
           </div>
@@ -265,14 +273,14 @@ export default function App() {
           <div className="flex items-center gap-2 text-xs text-gray-400">
             <span>速度</span>
             <input type="range" min="0.1" max="3" step="0.1" value={sphereSpeed}
-                   onChange={e => setSphereSpeed(parseFloat(e.target.value))}
-                   className="w-20 accent-yellow-400" />
+              onChange={e => setSphereSpeed(parseFloat(e.target.value))}
+              className="w-20 accent-yellow-400" />
           </div>
           <div className="flex items-center gap-2 text-xs text-gray-400">
             <span>大小</span>
             <input type="range" min="0.5" max="2" step="0.1" value={sphereScale}
-                   onChange={e => setSphereScale(parseFloat(e.target.value))}
-                   className="w-20 accent-yellow-400" />
+              onChange={e => setSphereScale(parseFloat(e.target.value))}
+              className="w-20 accent-yellow-400" />
           </div>
         </div>
 
@@ -285,12 +293,22 @@ export default function App() {
 
       {/* 右侧信息面板 — 全屏时隐藏但不卸载 */}
       <div className={`flex-shrink-0 ${isFullscreen ? 'w-0 overflow-hidden' : ''}`}
-           style={{ transition: 'width 0.3s ease' }}>
+        style={{ transition: 'width 0.3s ease' }}>
         <InfoPanel
           currentPrize={currentPrize}
           winners={winners}
+          forfeitRecords={forfeitRecords}
           availableCount={availableNames.length}
           totalCount={names.length}
+          pendingCount={winners.filter(w => w.status === 'pending').length}
+          onConfirmAttended={(name) => {
+            confirmAttended(name)
+            showToast(`${name} 已确认到场`, 'success')
+          }}
+          onConfirmForfeited={(winner) => {
+            confirmForfeited(winner)
+            showToast(`${winner.name} 已弃奖，放回奖池`, 'info')
+          }}
         />
       </div>
 
@@ -311,6 +329,13 @@ export default function App() {
         <WinnerModal
           winners={latestWinners}
           prize={currentPrize}
+          onAttended={(name) => {
+            confirmAttended(name)
+          }}
+          onForfeited={(winner) => {
+            confirmForfeited(winner)
+            showToast(`${winner.name} 已弃奖，放回奖池`, 'info')
+          }}
           onClose={() => setShowModal(false)}
         />
       )}

@@ -2,6 +2,7 @@ const STORAGE_KEYS = {
   NAMES: 'lottery_names',
   PRIZES: 'lottery_prizes',
   WINNERS: 'lottery_winners',
+  FORFEIT_RECORDS: 'lottery_forfeit_records',
   SETTINGS: 'lottery_settings',
 }
 
@@ -54,15 +55,42 @@ export function loadWinners() {
   } catch { return [] }
 }
 
-export function exportWinnersCSV(winners) {
-  const header = '奖项,姓名,中奖时间\n'
+export function saveForfeitRecords(records) {
+  localStorage.setItem(STORAGE_KEYS.FORFEIT_RECORDS, JSON.stringify(records))
+}
+
+export function loadForfeitRecords() {
+  try {
+    const data = localStorage.getItem(STORAGE_KEYS.FORFEIT_RECORDS)
+    return data ? JSON.parse(data) : []
+  } catch { return [] }
+}
+
+export function exportWinnersCSV(winners, forfeitRecords = []) {
+  const header = '奖项,姓名,中奖时间,状态\n'
   const rows = winners.map(w => {
     const safePrize = escapeCSV(w.prize || '')
     const safeName = escapeCSV(w.name || '')
     const safeTime = escapeCSV(toExcelText(w.time || ''))
-    return `${safePrize},${safeName},${safeTime}`
+    let status = '到场'
+    if (w.status === 'pending') status = '待确认'
+    else if (w.status === 'forfeited') status = '弃奖'
+    const safeStatus = escapeCSV(status)
+    return `${safePrize},${safeName},${safeTime},${safeStatus}`
   }).join('\n')
-  const csv = '\uFEFF' + header + rows
+  let csv = '\uFEFF' + header + rows
+
+  if (forfeitRecords.length > 0) {
+    csv += '\n\n弃奖记录\n'
+    csv += '奖项,姓名,弃奖时间\n'
+    csv += forfeitRecords.map(r => {
+      const safePrize = escapeCSV(r.prize || '')
+      const safeName = escapeCSV(r.name || '')
+      const safeTime = escapeCSV(toExcelText(r.time || ''))
+      return `${safePrize},${safeName},${safeTime}`
+    }).join('\n')
+  }
+
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
