@@ -14,13 +14,15 @@ export function useLottery(names) {
   const rollingRef = useRef(null)
 
   const availableNames = useCallback(() => {
-    const wonNames = new Set(winners.map(w => w.name))
+    const wonNames = new Set(
+      winners.filter(w => w.status !== 'forfeited').map(w => w.name)
+    )
     return names.filter(n => !wonNames.has(n))
   }, [names, winners])
 
   // 计算某个奖项已抽出的人数
   const getDrawnCount = useCallback((prizeName) => {
-    return winners.filter(w => w.prize === prizeName).length
+    return winners.filter(w => w.prize === prizeName && w.status !== 'forfeited').length
   }, [winners])
 
   // 计算某个奖项剩余可抽人数
@@ -84,6 +86,7 @@ export function useLottery(names) {
               prize: prize.name,
               prizeColor: prize.color,
               time: now,
+              status: 'pending',
             }))
 
             setLatestWinners(newWinners)
@@ -141,6 +144,44 @@ export function useLottery(names) {
     saveWinners([])
   }, [])
 
+  const confirmPresent = useCallback((name, prizeName) => {
+    setWinners(prev => {
+      const updated = prev.map(w =>
+        w.name === name && w.prize === prizeName && w.status === 'pending'
+          ? { ...w, status: 'present' }
+          : w
+      )
+      saveWinners(updated)
+      return updated
+    })
+    setLatestWinners(prev =>
+      prev.map(w =>
+        w.name === name && w.prize === prizeName && w.status === 'pending'
+          ? { ...w, status: 'present' }
+          : w
+      )
+    )
+  }, [])
+
+  const forfeitWinner = useCallback((name, prizeName) => {
+    setWinners(prev => {
+      const updated = prev.map(w =>
+        w.name === name && w.prize === prizeName && w.status === 'pending'
+          ? { ...w, status: 'forfeited', forfeitTime: getBeijingTime() }
+          : w
+      )
+      saveWinners(updated)
+      return updated
+    })
+    setLatestWinners(prev =>
+      prev.map(w =>
+        w.name === name && w.prize === prizeName && w.status === 'pending'
+          ? { ...w, status: 'forfeited', forfeitTime: getBeijingTime() }
+          : w
+      )
+    )
+  }, [])
+
   return {
     winners,
     currentPrize,
@@ -157,5 +198,7 @@ export function useLottery(names) {
     setCurrentPrize,
     getRemainingQuota,
     getDrawnCount,
+    confirmPresent,
+    forfeitWinner,
   }
 }

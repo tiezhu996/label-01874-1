@@ -55,12 +55,15 @@ export function loadWinners() {
 }
 
 export function exportWinnersCSV(winners) {
-  const header = '奖项,姓名,中奖时间\n'
+  const STATUS_MAP = { pending: '待确认', present: '已到场', forfeited: '已弃奖' }
+  const header = '奖项,姓名,状态,中奖时间,弃奖时间\n'
   const rows = winners.map(w => {
     const safePrize = escapeCSV(w.prize || '')
     const safeName = escapeCSV(w.name || '')
+    const safeStatus = escapeCSV(STATUS_MAP[w.status] || '待确认')
     const safeTime = escapeCSV(toExcelText(w.time || ''))
-    return `${safePrize},${safeName},${safeTime}`
+    const safeForfeitTime = escapeCSV(toExcelText(w.forfeitTime || ''))
+    return `${safePrize},${safeName},${safeStatus},${safeTime},${safeForfeitTime}`
   }).join('\n')
   const csv = '\uFEFF' + header + rows
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
