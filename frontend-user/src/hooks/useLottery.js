@@ -13,14 +13,17 @@ export function useLottery(names) {
   const timerRef = useRef(null)
   const rollingRef = useRef(null)
 
+  // 已弃奖的记录不占用名额，对应人员重新放回奖池
+  const isUsedWinner = (w) => w.attended !== 'declined'
+
   const availableNames = useCallback(() => {
-    const wonNames = new Set(winners.map(w => w.name))
+    const wonNames = new Set(winners.filter(isUsedWinner).map(w => w.name))
     return names.filter(n => !wonNames.has(n))
   }, [names, winners])
 
-  // 计算某个奖项已抽出的人数
+  // 计算某个奖项已抽出且未弃奖的人数
   const getDrawnCount = useCallback((prizeName) => {
-    return winners.filter(w => w.prize === prizeName).length
+    return winners.filter(w => w.prize === prizeName && isUsedWinner(w)).length
   }, [winners])
 
   // 计算某个奖项剩余可抽人数
@@ -79,11 +82,15 @@ export function useLottery(names) {
             setIsRolling(false)
 
             const now = getBeijingTime()
-            const newWinners = selected.map(name => ({
+            const baseId = Date.now()
+            const newWinners = selected.map((name, idx) => ({
+              id: `${baseId}_${idx}`,
               name,
               prize: prize.name,
               prizeColor: prize.color,
               time: now,
+              attended: 'pending', // 待中奖者确认到场
+              statusTime: '',
             }))
 
             setLatestWinners(newWinners)
@@ -141,6 +148,22 @@ export function useLottery(names) {
     saveWinners([])
   }, [])
 
+  // 更新中奖者到场状态：'attended' 表示到场，'declined' 表示弃奖
+  // 弃奖者会被放回奖池（getDrawnCount 不再计入），弃奖记录留存供回溯
+  const resolveWinnerStatus = useCallback((winnerId, status) => {
+    const now = getBeijingTime()
+    setWinners(prev => {
+      const updated = prev.map(w =>
+        w.id === winnerId ? { ...w, attended: status, statusTime: now } : w
+      )
+      saveWinners(updated)
+      return updated
+    })
+    setLatestWinners(prev => prev.map(w =>
+      w.id === winnerId ? { ...w, attended: status, statusTime: now } : w
+    ))
+  }, [])
+
   return {
     winners,
     currentPrize,
@@ -157,5 +180,6 @@ export function useLottery(names) {
     setCurrentPrize,
     getRemainingQuota,
     getDrawnCount,
+    resolveWinnerStatus,
   }
 }

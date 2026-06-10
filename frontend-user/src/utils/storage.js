@@ -50,17 +50,30 @@ export function saveWinners(winners) {
 export function loadWinners() {
   try {
     const data = localStorage.getItem(STORAGE_KEYS.WINNERS)
-    return data ? JSON.parse(data) : []
+    const list = data ? JSON.parse(data) : []
+    // 兼容旧数据：未带状态字段的记录视为已到场
+    return list.map(w => ({ ...w, attended: w.attended || 'attended' }))
   } catch { return [] }
 }
 
+function attendedLabel(status) {
+  switch (status) {
+    case 'attended': return '已到场'
+    case 'declined': return '已弃奖'
+    case 'pending':
+    default: return '待确认'
+  }
+}
+
 export function exportWinnersCSV(winners) {
-  const header = '奖项,姓名,中奖时间\n'
+  const header = '奖项,姓名,中奖时间,到场状态,状态更新时间\n'
   const rows = winners.map(w => {
     const safePrize = escapeCSV(w.prize || '')
     const safeName = escapeCSV(w.name || '')
     const safeTime = escapeCSV(toExcelText(w.time || ''))
-    return `${safePrize},${safeName},${safeTime}`
+    const safeStatus = escapeCSV(attendedLabel(w.attended))
+    const safeStatusTime = escapeCSV(toExcelText(w.statusTime || ''))
+    return `${safePrize},${safeName},${safeTime},${safeStatus},${safeStatusTime}`
   }).join('\n')
   const csv = '\uFEFF' + header + rows
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
