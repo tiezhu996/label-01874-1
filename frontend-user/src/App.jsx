@@ -46,7 +46,7 @@ export default function App() {
     winners, currentPrize, isDrawing, isRolling, countdown,
     latestWinners, rollingNames, availableNames,
     startDraw, resetDraw, resetPrizeWinners, clearWinners, setCurrentPrize,
-    getRemainingQuota,
+    getRemainingQuota, confirmPresent, forfeitWinner,
   } = useLottery(names)
 
   const handleGesture = useCallback((gesture, handData) => {
@@ -291,6 +291,8 @@ export default function App() {
           winners={winners}
           availableCount={availableNames.length}
           totalCount={names.length}
+          onPresent={confirmPresent}
+          onForfeit={forfeitWinner}
         />
       </div>
 
@@ -312,6 +314,8 @@ export default function App() {
           winners={latestWinners}
           prize={currentPrize}
           onClose={() => setShowModal(false)}
+          onPresent={confirmPresent}
+          onForfeit={forfeitWinner}
         />
       )}
 
