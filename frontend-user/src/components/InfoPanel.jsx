@@ -1,12 +1,27 @@
 import React from 'react'
 import { exportWinnersCSV } from '../utils/storage'
 
-export default function InfoPanel({ currentPrize, winners, availableCount, totalCount }) {
-  const groupedWinners = winners.reduce((acc, w) => {
+const STATUS_META = {
+  pending: { label: '待确认', color: '#FFD700', icon: '⏳' },
+  attended: { label: '已到场', color: '#4ADE80', icon: '✅' },
+  declined: { label: '已弃奖', color: '#9CA3AF', icon: '🚫' },
+}
+
+export default function InfoPanel({
+  currentPrize, winners, availableCount, totalCount, onResolveWinner,
+}) {
+  // 仅有效中奖者按奖项分组（不含弃奖）
+  const activeWinners = winners.filter(w => w.attended !== 'declined')
+  const declinedWinners = winners.filter(w => w.attended === 'declined')
+
+  const groupedWinners = activeWinners.reduce((acc, w) => {
     if (!acc[w.prize]) acc[w.prize] = []
     acc[w.prize].push(w)
     return acc
   }, {})
+
+  const attendedCount = winners.filter(w => w.attended === 'attended').length
+  const pendingCount = winners.filter(w => !w.attended || w.attended === 'pending').length
 
   return (
     <div className="w-64 bg-gray-900/90 backdrop-blur-md border-l border-gray-700/50
@@ -40,10 +55,20 @@ export default function InfoPanel({ currentPrize, winners, availableCount, total
             <p className="text-2xl font-bold text-green-400">{availableCount}</p>
             <p className="text-xs text-gray-400">剩余</p>
           </div>
-          <div className="p-2 rounded-lg bg-gray-800/50 text-center col-span-2">
-            <p className="text-2xl font-bold text-yellow-400">{winners.length}</p>
-            <p className="text-xs text-gray-400">已中奖</p>
+          <div className="p-2 rounded-lg bg-gray-800/50 text-center">
+            <p className="text-2xl font-bold text-emerald-400">{attendedCount}</p>
+            <p className="text-xs text-gray-400">已到场</p>
           </div>
+          <div className="p-2 rounded-lg bg-gray-800/50 text-center">
+            <p className="text-2xl font-bold text-gray-400">{declinedWinners.length}</p>
+            <p className="text-xs text-gray-400">已弃奖</p>
+          </div>
+          {pendingCount > 0 && (
+            <div className="p-2 rounded-lg bg-gray-800/50 text-center col-span-2">
+              <p className="text-2xl font-bold text-yellow-400">{pendingCount}</p>
+              <p className="text-xs text-gray-400">待确认到场</p>
+            </div>
+          )}
         </section>
 
         <section>
@@ -66,19 +91,72 @@ export default function InfoPanel({ currentPrize, winners, availableCount, total
                     {prize}
                   </p>
                   <div className="space-y-1">
-                    {list.map((w, i) => (
-                      <div key={i} className="flex items-center justify-between text-sm
-                                              px-2 py-1 rounded bg-gray-800/30">
-                        <span>{w.name}</span>
-                        <span className="text-xs text-gray-500">{w.time}</span>
-                      </div>
-                    ))}
+                    {list.map((w) => {
+                      const status = w.attended || 'pending'
+                      const meta = STATUS_META[status]
+                      return (
+                        <div key={w.id || `${w.name}-${w.time}`}
+                             className="px-2 py-1 rounded bg-gray-800/30 text-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="flex items-center gap-1">
+                              <span>{w.name}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-full"
+                                    style={{
+                                      color: meta.color,
+                                      background: `${meta.color}1A`,
+                                      border: `1px solid ${meta.color}40`,
+                                    }}
+                                    title={meta.label}>
+                                {meta.icon} {meta.label}
+                              </span>
+                            </span>
+                            <span className="text-xs text-gray-500">{w.time}</span>
+                          </div>
+                          {status === 'pending' && onResolveWinner && (
+                            <div className="flex gap-1 mt-1">
+                              <button onClick={() => onResolveWinner(w.id, 'attended')}
+                                      className="flex-1 text-[11px] py-0.5 rounded
+                                               bg-green-600/40 hover:bg-green-500/60">
+                                到场
+                              </button>
+                              <button onClick={() => onResolveWinner(w.id, 'declined')}
+                                      className="flex-1 text-[11px] py-0.5 rounded
+                                               bg-gray-600/40 hover:bg-gray-500/60">
+                                弃奖
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
               ))}
             </div>
           )}
         </section>
+
+        {declinedWinners.length > 0 && (
+          <section>
+            <h3 className="text-sm text-gray-400 mb-2">🚫 弃奖记录</h3>
+            <div className="space-y-1">
+              {declinedWinners.map((w) => (
+                <div key={w.id || `${w.name}-${w.time}`}
+                     className="flex items-center justify-between px-2 py-1 rounded
+                              bg-gray-800/20 text-sm text-gray-400 line-through
+                              decoration-gray-500/60">
+                  <span className="flex items-center gap-1">
+                    <span>{w.name}</span>
+                    <span className="text-[10px] no-underline" style={{ color: w.prizeColor }}>
+                      ({w.prize})
+                    </span>
+                  </span>
+                  <span className="text-xs no-underline">{w.statusTime || w.time}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   )
