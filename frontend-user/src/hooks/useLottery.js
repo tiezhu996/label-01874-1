@@ -14,13 +14,18 @@ export function useLottery(names) {
   const rollingRef = useRef(null)
 
   const availableNames = useCallback(() => {
-    const wonNames = new Set(winners.map(w => w.name))
-    return names.filter(n => !wonNames.has(n))
+    const excludedNames = new Set(
+      winners
+        .filter(w => w.status === 'present' || w.status === 'pending' || !w.status)
+        .map(w => w.name)
+    )
+    return names.filter(n => !excludedNames.has(n))
   }, [names, winners])
 
-  // 计算某个奖项已抽出的人数
   const getDrawnCount = useCallback((prizeName) => {
-    return winners.filter(w => w.prize === prizeName).length
+    return winners.filter(
+      w => w.prize === prizeName && (w.status === 'present' || w.status === 'pending' || !w.status)
+    ).length
   }, [winners])
 
   // 计算某个奖项剩余可抽人数
@@ -84,6 +89,7 @@ export function useLottery(names) {
               prize: prize.name,
               prizeColor: prize.color,
               time: now,
+              status: 'pending',
             }))
 
             setLatestWinners(newWinners)
@@ -141,6 +147,45 @@ export function useLottery(names) {
     saveWinners([])
   }, [])
 
+  const markWinnerPresent = useCallback((name, time) => {
+    setWinners(prev => {
+      const updated = prev.map(w =>
+        w.name === name && w.time === time
+          ? { ...w, status: 'present' }
+          : w
+      )
+      saveWinners(updated)
+      return updated
+    })
+    setLatestWinners(prev =>
+      prev.map(w =>
+        w.name === name && w.time === time
+          ? { ...w, status: 'present' }
+          : w
+      )
+    )
+  }, [])
+
+  const abandonWinner = useCallback((name, time) => {
+    const abandonTime = getBeijingTime()
+    setWinners(prev => {
+      const updated = prev.map(w =>
+        w.name === name && w.time === time
+          ? { ...w, status: 'abandoned', abandonTime }
+          : w
+      )
+      saveWinners(updated)
+      return updated
+    })
+    setLatestWinners(prev =>
+      prev.map(w =>
+        w.name === name && w.time === time
+          ? { ...w, status: 'abandoned', abandonTime }
+          : w
+      )
+    )
+  }, [])
+
   return {
     winners,
     currentPrize,
@@ -157,5 +202,7 @@ export function useLottery(names) {
     setCurrentPrize,
     getRemainingQuota,
     getDrawnCount,
+    markWinnerPresent,
+    abandonWinner,
   }
 }
